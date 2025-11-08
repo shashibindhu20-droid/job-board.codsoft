@@ -1,0 +1,504 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>JobBoard Demo (Frontend-only)</title>
+  <style>
+    :root{
+      --accent:#0b74de; --muted:#6b7280; --bg:#f5f7fb;
+      --card:#ffffff; --danger:#ef4444;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:var(--bg);color:#0b2545}
+    header{background:linear-gradient(90deg,var(--accent),#2ca0ff);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    header .brand{font-weight:700}
+    nav{display:flex;gap:8px;flex-wrap:wrap}
+    nav button{background:#fff;color:var(--accent);border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600}
+    .container{max-width:1100px;margin:18px auto;padding:0 12px}
+    .grid{display:grid;grid-template-columns:1fr 320px;gap:18px}
+    .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(11,37,69,0.06)}
+    h2{margin:0 0 12px 0;color:var(--accent)}
+    .muted{color:var(--muted);font-size:14px}
+    .jobs-list .job{border:1px solid #eef2ff;padding:12px;border-radius:10px;margin-bottom:10px}
+    .btn{background:var(--accent);color:#fff;border:none;padding:8px 12px;border-radius:8px;cursor:pointer}
+    .btn.ghost{background:transparent;border:1px solid #ddd;color:var(--muted)}
+    .row{display:flex;gap:8px;align-items:center}
+    input[type=text],input[type=email],input[type=password],select,textarea{width:100%;padding:8px;border-radius:8px;border:1px solid #e6eef8;font-size:14px}
+    label{font-size:13px;color:var(--muted);display:block;margin-top:8px}
+    footer{max-width:1100px;margin:18px auto;text-align:center;color:var(--muted);padding-bottom:30px}
+    /* small screens */
+    @media(max-width:900px){
+      .grid{grid-template-columns:1fr; }
+      nav{justify-content:center}
+    }
+
+    /* toast notifications */
+    .toast{position:fixed;right:20px;bottom:20px;background:#111;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,0.2);opacity:0;transform:translateY(10px);transition:0.28s}
+    .toast.show{opacity:1;transform:translateY(0)}
+    /* small form inline */
+    .inline{display:flex;gap:8px;align-items:center}
+    .small{font-size:13px;color:var(--muted)}
+    .center{display:flex;align-items:center;justify-content:center;flex-direction:column}
+    .featured{display:flex;gap:8px;flex-wrap:wrap}
+    .chip{background:#f0f7ff;color:var(--accent);padding:6px 10px;border-radius:999px;font-weight:600}
+    .file-preview{background:#f8fafc;padding:8px;border-radius:8px;border:1px dashed #e3e8ef;margin-top:8px}
+  </style>
+</head>
+<body>
+
+  <header>
+    <div style="display:flex;gap:12px;align-items:center">
+      <div class="brand">JobBoard Demo</div>
+      <div class="small">Frontend-only • Local demo</div>
+    </div>
+
+    <nav>
+      <button onclick="navigate('home')">Home</button>
+      <button onclick="navigate('jobs')">Jobs</button>
+      <button onclick="navigate('employer')">Employer Dashboard</button>
+      <button onclick="navigate('candidate')">Candidate Dashboard</button>
+      <button onclick="navigate('auth')">Login / Register</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- HOME -->
+    <section id="home" class="card" style="display:block">
+      <h2>Welcome to JobBoard</h2>
+      <p class="muted">Browse featured jobs or sign in to post and apply. This demo stores data in your browser (localStorage).</p>
+
+      <div style="margin-top:12px" class="featured">
+        <div class="chip">Featured: Frontend Developer</div>
+        <div class="chip">Featured: Backend Engineer</div>
+        <div class="chip">New: UI/UX Designer</div>
+      </div>
+
+      <div style="margin-top:16px;display:flex;gap:12px;flex-wrap:wrap">
+        <button class="btn" onclick="navigate('jobs')">View Jobs</button>
+        <button class="btn" onclick="navigate('auth')">Sign In / Register</button>
+      </div>
+    </section>
+
+    <div class="grid" style="margin-top:18px">
+      <!-- LEFT COLUMN -->
+      <div id="leftColumn">
+        <!-- JOBS LIST -->
+        <section id="jobs" class="card" style="display:none">
+          <div style="display:flex;justify-content:space-between;gap:12px;align-items:center">
+            <div>
+              <h2>Job Listings</h2>
+              <div class="small">Search and filter jobs</div>
+            </div>
+            <div style="width:320px">
+              <input id="searchInput" type="text" placeholder="Search by title, company, location" oninput="renderJobs()" />
+            </div>
+          </div>
+
+          <div style="margin-top:12px" class="muted small">Showing jobs saved locally</div>
+          <div id="jobsList" class="jobs-list" style="margin-top:12px"></div>
+        </section>
+
+        <!-- JOB DETAIL -->
+        <section id="jobDetail" class="card" style="display:none">
+          <button class="btn ghost" onclick="navigate('jobs')">← Back to listings</button>
+          <div id="detailContent" style="margin-top:12px"></div>
+        </section>
+
+        <!-- AUTH (login/register) -->
+        <section id="auth" class="card" style="display:none">
+          <h2>Login / Register</h2>
+          <div class="row" style="gap:12px">
+            <div style="flex:1">
+              <label>Email</label>
+              <input id="authEmail" type="email" placeholder="you@example.com"/>
+              <label>Password</label>
+              <input id="authPassword" type="password" placeholder="password"/>
+              <label>Role</label>
+              <select id="authRole">
+                <option value="candidate">Candidate</option>
+                <option value="employer">Employer</option>
+              </select>
+              <div style="margin-top:10px" class="row">
+                <button class="btn" onclick="register()">Register</button>
+                <button class="btn ghost" onclick="login()">Login</button>
+              </div>
+              <div id="authMsg" class="small muted" style="margin-top:8px"></div>
+            </div>
+
+            <div style="width:240px">
+              <h4 class="small">Quick demo accounts</h4>
+              <div class="small">Employer: demo@company.com / pass</div>
+              <div class="small">Candidate: user@job.com / pass</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- EMPLOYER DASHBOARD -->
+        <section id="employer" class="card" style="display:none">
+          <h2>Employer Dashboard</h2>
+          <div class="small muted">Post new jobs and manage them</div>
+
+          <div style="margin-top:12px">
+            <label>Job Title</label><input id="jobTitle" placeholder="Senior Frontend Developer"/>
+            <label>Company</label><input id="jobCompany" placeholder="Company name"/>
+            <label>Location</label><input id="jobLocation" placeholder="City or Remote"/>
+            <label>Type</label>
+            <select id="jobType"><option>Full-time</option><option>Part-time</option><option>Internship</option><option>Contract</option></select>
+            <label>Description</label><textarea id="jobDesc" rows="4" placeholder="Describe the role"></textarea>
+            <div style="margin-top:10px" class="row">
+              <button class="btn" onclick="postJob()">Post Job</button>
+              <button class="btn ghost" onclick="renderEmployerJobs()">Refresh</button>
+            </div>
+            <div id="employerMsg" class="small muted" style="margin-top:8px"></div>
+          </div>
+
+          <div style="margin-top:16px">
+            <h3>Your Posted Jobs</h3>
+            <div id="employerJobs" class="muted small"></div>
+          </div>
+        </section>
+
+        <!-- CANDIDATE DASHBOARD -->
+        <section id="candidate" class="card" style="display:none">
+          <h2>Candidate Dashboard</h2>
+          <div class="small muted">Manage profile and view applications</div>
+
+          <div style="margin-top:12px">
+            <label>Full name</label><input id="candName" placeholder="Your name" />
+            <label>Phone (optional)</label><input id="candPhone" placeholder="+91..." />
+            <div style="margin-top:10px" class="row"><button class="btn" onclick="saveCandidateProfile()">Save Profile</button></div>
+            <div id="candMsg" class="small muted" style="margin-top:8px"></div>
+          </div>
+
+          <div style="margin-top:16px">
+            <h3>Your Applications</h3>
+            <div id="applicationsList" class="muted small"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- RIGHT COLUMN -->
+      <aside id="rightColumn">
+        <div id="rightCard" class="card">
+          <h3>Your Account</h3>
+          <div id="accountBox" class="small muted">Not signed in</div>
+          <div style="margin-top:12px">
+            <button class="btn ghost" onclick="logout()">Logout</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <h3>How it works</h3>
+          <ol class="small">
+            <li>Register as Employer or Candidate</li>
+            <li>Employers post jobs</li>
+            <li>Candidates browse, view details and apply</li>
+            <li>Applications show in Candidate Dashboard</li>
+          </ol>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <footer>Made for demo • No backend • Data saved in browser</footer>
+
+<script>
+/* -------------------------
+   Simple localStorage models
+   ------------------------- */
+const LS = {
+  USERS: 'jb_users_v1',
+  JOBS: 'jb_jobs_v1',
+  APPS: 'jb_apps_v1', // applications
+  SESSION: 'jb_session_v1' // email of signed-in user
+};
+
+/* default demo accounts */
+function ensureSeed(){
+  if(!localStorage.getItem(LS.USERS)){
+    const seedUsers = [
+      { email:'demo@company.com', password:'pass', role:'employer', name:'Demo Employer' },
+      { email:'user@job.com', password:'pass', role:'candidate', name:'Demo Candidate' }
+    ];
+    localStorage.setItem(LS.USERS, JSON.stringify(seedUsers));
+  }
+  if(!localStorage.getItem(LS.JOBS)){
+    const seedJobs = [
+      { id:Date.now()+1, title:'Frontend Developer', company:'TechCorp', location:'Remote', type:'Full-time', desc:'Build UIs with React', postedBy:'demo@company.com', created:Date.now() },
+      { id:Date.now()+2, title:'Backend Engineer', company:'CodeLabs', location:'Bangalore', type:'Full-time', desc:'Node.js & DB', postedBy:'demo@company.com', created:Date.now() }
+    ];
+    localStorage.setItem(LS.JOBS, JSON.stringify(seedJobs));
+  }
+  if(!localStorage.getItem(LS.APPS)) localStorage.setItem(LS.APPS, JSON.stringify([]));
+}
+ensureSeed();
+
+/* navigation */
+function navigate(section){
+  document.querySelectorAll('main section').forEach(s=> s.style.display='none');
+  const el = document.getElementById(section);
+  if(el) el.style.display = 'block';
+  // update right side or list refresh
+  updateAccountBox();
+  if(section==='jobs') renderJobs();
+  if(section==='employer') renderEmployerJobs();
+  if(section==='candidate') renderCandidateProfile();
+}
+navigate('home');
+
+/* Toast */
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.innerText = msg;
+  t.classList.add('show');
+  setTimeout(()=> t.classList.remove('show'), 3000);
+}
+
+/* Auth */
+function getUsers(){ return JSON.parse(localStorage.getItem(LS.USERS)||'[]'); }
+function saveUsers(u){ localStorage.setItem(LS.USERS, JSON.stringify(u)); }
+function register(){
+  const email = document.getElementById('authEmail').value.trim();
+  const pass = document.getElementById('authPassword').value;
+  const role = document.getElementById('authRole').value;
+  if(!email||!pass){ document.getElementById('authMsg').innerText='Enter email & password'; return; }
+  const users = getUsers();
+  if(users.find(x=> x.email === email)){ document.getElementById('authMsg').innerText='Email already registered'; return; }
+  users.push({ email, password:pass, role, name: email.split('@')[0] });
+  saveUsers(users);
+  document.getElementById('authMsg').innerText='Registered! Now login';
+  toast('Registered successfully');
+}
+function login(){
+  const email = document.getElementById('authEmail').value.trim();
+  const pass = document.getElementById('authPassword').value;
+  const users = getUsers();
+  const me = users.find(x=> x.email===email && x.password === pass);
+  if(!me){ document.getElementById('authMsg').innerText='Invalid credentials'; return; }
+  localStorage.setItem(LS.SESSION, JSON.stringify(me));
+  document.getElementById('authMsg').innerText='Logged in';
+  updateAccountBox();
+  toast('Logged in: ' + me.email);
+  // auto-navigate based on role
+  if(me.role==='employer') navigate('employer'); else navigate('candidate');
+}
+function logout(){
+  localStorage.removeItem(LS.SESSION);
+  updateAccountBox();
+  toast('Logged out');
+  navigate('home');
+}
+function getSession(){ return JSON.parse(localStorage.getItem(LS.SESSION)||'null'); }
+function updateAccountBox(){
+  const box = document.getElementById('accountBox');
+  const me = getSession();
+  if(!me) { box.innerHTML = 'Not signed in'; return; }
+  box.innerHTML = `<div><strong>${me.name}</strong></div><div class="small">${me.email} • ${me.role}</div>`;
+}
+
+/* JOBS */
+function getJobs(){ return JSON.parse(localStorage.getItem(LS.JOBS)||'[]'); }
+function saveJobs(j){ localStorage.setItem(LS.JOBS, JSON.stringify(j)); }
+
+function renderJobs(){
+  const q = (document.getElementById('searchInput')?.value || '').toLowerCase();
+  const list = getJobs().filter(j => {
+    if(!q) return true;
+    return (j.title + ' ' + j.company + ' ' + j.location).toLowerCase().includes(q);
+  }).sort((a,b)=> b.created - a.created);
+  const el = document.getElementById('jobsList'); el.innerHTML = '';
+  if(list.length===0){ el.innerHTML = '<div class="small muted">No jobs found.</div>'; return; }
+  list.forEach(job=>{
+    const d = document.createElement('div'); d.className='job';
+    d.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">
+      <div><strong>${job.title}</strong><div class="small">${job.company} • ${job.location} • ${job.type}</div></div>
+      <div class="row"><button class="btn" onclick="viewJob(${job.id})">View</button></div>
+    </div>`;
+    el.appendChild(d);
+  });
+}
+
+/* job detail + apply */
+function viewJob(id){
+  const job = getJobs().find(j=> j.id===id);
+  if(!job) return;
+  const c = document.getElementById('detailContent'); c.innerHTML = `
+    <h2>${job.title}</h2>
+    <div class="small muted">${job.company} • ${job.location} • ${job.type}</div>
+    <p style="margin-top:12px">${job.desc}</p>
+    <div style="margin-top:12px" class="row">
+      <button class="btn" onclick="openApply(${job.id})">Apply for this job</button>
+      <button class="btn ghost" onclick="copyJobLink(${job.id})">Copy Link</button>
+    </div>
+    <hr/>
+    <div class="small muted">Posted by: ${job.postedBy} • ${new Date(job.created).toLocaleString()}</div>
+  `;
+  navigate('jobDetail');
+}
+
+function copyJobLink(id){
+  const url = location.href.split('#')[0] + '#job-' + id;
+  navigator.clipboard?.writeText(url).then(()=> toast('Link copied to clipboard'));
+}
+
+/* Employer: post job */
+function postJob(){
+  const me = getSession();
+  if(!me || me.role !== 'employer'){ document.getElementById('employerMsg').innerText='You must be logged in as Employer'; return; }
+  const title = document.getElementById('jobTitle').value.trim();
+  const company = document.getElementById('jobCompany').value.trim();
+  const location = document.getElementById('jobLocation').value.trim();
+  const type = document.getElementById('jobType').value;
+  const desc = document.getElementById('jobDesc').value.trim();
+  if(!title||!company||!desc){ document.getElementById('employerMsg').innerText='Fill title, company and description'; return; }
+  const jobs = getJobs();
+  const job = { id: Date.now(), title, company, location, type, desc, postedBy: me.email, created: Date.now() };
+  jobs.push(job);
+  saveJobs(jobs);
+  document.getElementById('employerMsg').innerText = 'Job posted successfully';
+  document.getElementById('jobTitle').value=''; document.getElementById('jobDesc').value=''; document.getElementById('jobCompany').value=''; document.getElementById('jobLocation').value='';
+  renderEmployerJobs();
+  toast('Job posted');
+}
+
+/* Employer: render posted jobs */
+function renderEmployerJobs(){
+  const me = getSession();
+  const el = document.getElementById('employerJobs'); el.innerHTML = '';
+  if(!me || me.role !== 'employer'){ el.innerHTML = '<div class="small muted">Sign in as Employer to manage jobs</div>'; return; }
+  const jobs = getJobs().filter(j=> j.postedBy === me.email);
+  if(jobs.length===0){ el.innerHTML = '<div class="small muted">No jobs posted yet</div>'; return; }
+  jobs.forEach(j=>{
+    const d = document.createElement('div');
+    d.style.marginBottom='10px';
+    d.innerHTML = `<strong>${j.title}</strong><div class="small muted">${j.location} • ${j.type}</div>
+      <div style="margin-top:6px"><button class="btn ghost" onclick="editJob(${j.id})">Edit</button> <button class="btn ghost" onclick="deleteJob(${j.id})">Delete</button></div>`;
+    el.appendChild(d);
+  });
+}
+
+function editJob(id){
+  const jobs = getJobs();
+  const job = jobs.find(x=> x.id===id);
+  if(!job) return;
+  // simple inline edit prompt
+  const title = prompt('Edit title', job.title);
+  if(title!==null) job.title = title;
+  const desc = prompt('Edit description', job.desc);
+  if(desc!==null) job.desc = desc;
+  saveJobs(jobs);
+  renderEmployerJobs();
+  toast('Job updated');
+}
+function deleteJob(id){
+  if(!confirm('Delete this job?')) return;
+  let jobs = getJobs();
+  jobs = jobs.filter(j=> j.id!==id);
+  saveJobs(jobs);
+  renderEmployerJobs();
+  renderJobs();
+  toast('Job deleted');
+}
+
+/* Candidate: apply to job */
+function openApply(jobId){
+  const me = getSession();
+  if(!me || me.role !== 'candidate'){ toast('Please login as Candidate to apply'); navigate('auth'); return; }
+  // open a simple modal-like prompt using DOM in jobDetail
+  const job = getJobs().find(j=> j.id===jobId);
+  if(!job) return;
+  const c = document.getElementById('detailContent');
+  c.innerHTML += `
+    <div style="margin-top:12px;padding:12px;border-radius:8px;background:#f8fafc">
+      <h4>Apply for ${job.title}</h4>
+      <label>Full Name</label><input id="appName" placeholder="${me.name || ''}" />
+      <label>Cover Letter (optional)</label><textarea id="appCover" rows="3"></textarea>
+      <label>Upload Resume (PDF)</label><input id="appResume" type="file" accept=".pdf" />
+      <div style="margin-top:8px" class="row"><button class="btn" onclick="submitApplication(${jobId})">Submit Application</button></div>
+      <div id="appMsg" class="small muted" style="margin-top:8px"></div>
+    </div>
+  `;
+}
+
+function submitApplication(jobId){
+  const me = getSession();
+  if(!me) { toast('Login first'); navigate('auth'); return; }
+  const name = document.getElementById('appName').value.trim() || me.name || '';
+  const cover = document.getElementById('appCover').value.trim();
+  const resumeInput = document.getElementById('appResume');
+  const file = resumeInput?.files?.[0];
+  // read file as data URL (simulate upload)
+  if(file && file.type !== 'application/pdf'){ document.getElementById('appMsg').innerText='Please upload a PDF resume'; return; }
+
+  const readerPromise = file ? new Promise((res,rej)=> {
+    const r = new FileReader();
+    r.onload = ()=> res(r.result);
+    r.onerror = (e)=> rej(e);
+    r.readAsDataURL(file);
+  }) : Promise.resolve(null);
+
+  readerPromise.then(dataUrl => {
+    const apps = JSON.parse(localStorage.getItem(LS.APPS)||'[]');
+    const app = { id: Date.now(), jobId, candidateEmail: me.email, candidateName:name, cover, resumeData: dataUrl, created: Date.now() };
+    apps.push(app);
+    localStorage.setItem(LS.APPS, JSON.stringify(apps));
+    document.getElementById('appMsg').innerText = 'Application submitted';
+    toast('Application received — (simulated email sent)');
+    // simulate email: show toast + console log
+    console.log('Simulated email to employer: Candidate applied', app);
+    // update candidate dashboard
+    renderCandidateProfile();
+  }).catch(e=>{
+    document.getElementById('appMsg').innerText = 'Failed to read resume';
+  });
+}
+
+/* Candidate dashboard */
+function renderCandidateProfile(){
+  const me = getSession();
+  if(!me || me.role !== 'candidate'){ document.getElementById('candMsg').innerText='Sign in as Candidate'; document.getElementById('applicationsList').innerHTML=''; return; }
+  document.getElementById('candName').value = me.name || '';
+  document.getElementById('candPhone').value = me.phone || '';
+  const apps = JSON.parse(localStorage.getItem(LS.APPS)||'[]').filter(a=> a.candidateEmail === me.email);
+  const el = document.getElementById('applicationsList'); el.innerHTML = '';
+  if(apps.length===0){ el.innerHTML = '<div class="small muted">No applications yet</div>'; return; }
+  apps.forEach(a=>{
+    const job = getJobs().find(j=> j.id === a.jobId) || {title:'Unknown'};
+    const d = document.createElement('div'); d.style.marginBottom='10px';
+    d.innerHTML = `<strong>${job.title}</strong><div class="small muted">${new Date(a.created).toLocaleString()}</div>
+      <div style="margin-top:6px">Name: ${a.candidateName} • <button class="btn ghost" onclick='viewResume("${a.id}")'>View Resume</button></div>`;
+    el.appendChild(d);
+  });
+}
+function viewResume(appId){
+  const apps = JSON.parse(localStorage.getItem(LS.APPS)||'[]');
+  const a = apps.find(x=> x.id == appId);
+  if(!a || !a.resumeData){ alert('No resume attached'); return; }
+  // open in new tab
+  const w = window.open();
+  w.document.write('<iframe src="'+a.resumeData+'" style="width:100%;height:100vh;border:none"></iframe>');
+}
+
+/* Candidate: save profile */
+function saveCandidateProfile(){
+  const me = getSession();
+  if(!me){ document.getElementById('candMsg').innerText='Login first'; return; }
+  const name = document.getElementById('candName').value.trim();
+  const phone = document.getElementById('candPhone').value.trim();
+  const users = getUsers();
+  const u = users.find(x=> x.email === me.email);
+  if(u){ u.name = name; u.phone = phone; saveUsers(users); localStorage.setItem(LS.SESSION, JSON.stringify(u)); document.getElementById('candMsg').innerText='Profile saved'; toast('Profile updated'); updateAccountBox(); }
+}
+
+/* Misc utilities */
+function renderInitial(){ updateAccountBox(); renderJobs(); renderEmployerJobs(); renderCandidateProfile(); }
+renderInitial();
+
+</script>
+</body>
+</html>
